@@ -11,6 +11,8 @@
   --accent-ink: #0075de;
   --accent-ink-hover: #2f6db0;
   --accent-tint: #f4f8fd;
+  /* whisper-fine hairline between ledger sections */
+  --rule: rgb(17 19 24 / 0.08);
 }
 
 @theme inline {
@@ -23,7 +25,9 @@
   --color-accent: var(--accent-ink);
   --color-accent-hover: var(--accent-ink-hover);
   --color-accent-tint: var(--accent-tint);
-  --font-sans: var(--font-radio-canada), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --color-rule: var(--rule);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, 'SF Mono', Menlo, monospace;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --animate-rise: rise 0.55s var(--ease-out-expo) both;
 
@@ -44,8 +48,9 @@ body {
 body {
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 16px;
+  font-size: 15.5px;
   line-height: 1.55;
+  letter-spacing: -0.006em;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }

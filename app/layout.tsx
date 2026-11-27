@@ -1,13 +1,20 @@
 import type { Metadata, Viewport } from 'next'
-import { Radio_Canada } from 'next/font/google'
+import { Geist, Geist_Mono } from 'next/font/google'
 import type { ReactNode } from 'react'
 import { site } from '@/lib/portfolio'
 import './globals.css'
 
-const radioCanada = Radio_Canada({
+const geist = Geist({
   subsets: ['latin'],
   weight: ['400', '500', '600'],
-  variable: '--font-radio-canada',
+  variable: '--font-geist-sans',
+  display: 'swap',
+})
+
+const geistMono = Geist_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500'],
+  variable: '--font-geist-mono',
   display: 'swap',
 })
 
@@ -33,7 +40,7 @@ type RootLayoutProps = { children: ReactNode }
 
 export default function RootLayout({ children }: RootLayoutProps) {
   return (
-    <html lang="en" className={radioCanada.variable}>
+    <html lang="en" className={`${geist.variable} ${geistMono.variable}`}>
       <body>{children}</body>
     </html>
   )

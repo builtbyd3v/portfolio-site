@@ -5,8 +5,17 @@
 
 export type Link = { label: string; href: string }
 
-/** [text before the name, the underlined name, text after it] */
-export type Headline = readonly [string, string, string]
+/** One ledger line: title and descriptor on the left, a tabular date on the right. */
+export type Entry = {
+  title: string
+  /** quiet descriptor after the title */
+  summary?: string
+  /** display date for the right-aligned mono column */
+  when: string
+  /** second line; shown in accent before `meta` when present */
+  award?: string
+  meta?: string
+}
 
 export type Preview =
   /** Decorative (the card is aria-hidden). `pillarboxed`: the source has black side bars, so the card zooms past them. */
@@ -15,24 +24,22 @@ export type Preview =
   | { kind: 'animated'; src: string; still: string }
   | { kind: 'card'; eyebrow: string; figure: string; caption: string; stats: readonly (readonly [string, string])[] }
 
-export type Project = {
+export type Project = Entry & {
   id: string
-  headline: Headline
-  /** YYYY-MM, the month the work shipped */
+  /** YYYY-MM, the month the work shipped; `when` ends with it */
   date: string
-  meta: string
   role: string
   bullets: readonly string[]
   links: readonly Link[]
   preview: Preview
 }
 
-export type LinkRow = { headline: Headline; meta: string; href: string }
+export type LinkRow = Entry & { href: string }
 export type InfoRow = { title: string; meta: string }
 
 export const site = {
-  name: 'dev goswami',
-  title: 'dev goswami | software engineer',
+  name: 'Dev Goswami',
+  title: 'Dev Goswami | software engineer',
   description:
     'Dev Goswami, software engineering student in Gainesville, FL, and incoming software engineer intern at JPMorganChase.',
   url: 'https://builtbyd3v.com',
@@ -41,7 +48,7 @@ export const site = {
 
 export const contact = {
   email: 'contact@builtbyd3v.com',
-  location: 'gainesville, fl',
+  location: 'Gainesville, FL',
   github: 'https://github.com/builtbyd3v',
   x: 'https://x.com/builtbydev',
   linkedin: 'https://www.linkedin.com/in/builtbydev',
@@ -49,8 +56,10 @@ export const contact = {
 
 export const experience: readonly LinkRow[] = [
   {
-    headline: ['incoming software engineer intern at ', 'JPMorganChase', ''],
-    meta: 'jun – aug 2027 · columbus, oh',
+    title: 'JPMorganChase',
+    summary: 'incoming software engineer intern',
+    when: 'Jun – Aug 2027',
+    meta: 'columbus, oh',
     href: 'https://www.jpmorganchase.com',
   },
 ]
@@ -58,9 +67,12 @@ export const experience: readonly LinkRow[] = [
 export const projects: readonly Project[] = [
   {
     id: 'cfg',
-    headline: ['won 1st place at ', 'JPMorganChase Code for Good', ''],
+    title: 'Code for Good',
+    summary: 'JPMorganChase hackathon, grant-finding app',
     date: '2026-11',
-    meta: 'nov 2026 · sturge-weber foundation challenge · next.js, supabase, aws ec2',
+    when: 'Nov 2026',
+    award: '1st place, Sturge-Weber Foundation Challenge',
+    meta: 'next.js, supabase, aws ec2',
     role: 'team lead & full-stack engineer · 4-person team · 24 hours',
     bullets: [
       'authored **42 of 60** PRs, from **35** issues split off one API contract',
@@ -82,23 +94,28 @@ export const projects: readonly Project[] = [
   },
   {
     id: 'albie',
-    headline: ['built ', 'Albie', ', a Meta Quest 3 VR coding assistant'],
+    title: 'Albie',
+    summary: 'Meta Quest 3 VR coding assistant',
     date: '2026-10',
-    meta: 'oct 2026 · 1st place overall · python, unity, claude agent sdk, grok voice',
-    role: 'voice & agent architecture lead · team of 5 · gator hack v, also mlh best open source',
+    when: 'Oct 2026',
+    award: '1st place overall + MLH Best Open Source, Gator Hack V',
+    meta: 'python, unity, claude agent sdk, grok voice',
+    role: 'voice & agent architecture lead · team of 5',
     bullets: [
       'raised natural-speech accuracy from **10% to 90%** with zero missed turns, over **2,339** scored eval turns on 3 parallel hubs',
       'streams audio to Grok Voice 3.0 and hands code work to Claude Agent SDK agents; built a **60-tool** MCP registry',
       'cut editor latency from **0.3–1.1s to under 0.1s**, streams VS Code into VR over WebRTC, and authored **53 of 85** merged PRs',
     ],
-    links: [{ label: 'github', href: 'https://github.com/builtbyd3v/Albie' }],
+    links: [{ label: 'GitHub', href: 'https://github.com/builtbyd3v/Albie' }],
     preview: { kind: 'image', src: '/projects/albie.jpg', pillarboxed: true },
   },
   {
     id: 'burrow',
-    headline: ['built ', 'Burrow', ', an always-on 2-GPU home cloud for AI agents'],
+    title: 'Burrow',
+    summary: 'always-on 2-GPU home cloud for AI agents',
     date: '2026-11',
-    meta: 'nov 2026 · docker, systemd, tailscale, cloudflare tunnel, coolify',
+    when: 'Nov 2026',
+    meta: 'docker, systemd, tailscale, cloudflare tunnel, coolify',
     role: 'solo project',
     bullets: [
       'runs Claude Code, Codex, and Gemini agents in parallel on **2 GPU nodes** (RTX 4070 Ti + RTX 3060 Ti), from a MacBook or phone anywhere',
@@ -120,16 +137,18 @@ export const projects: readonly Project[] = [
   },
   {
     id: 'samehere',
-    headline: ['launched ', 'samehere.dev', ' for verified hackathon teammates'],
+    title: 'samehere.dev',
+    summary: 'verified hackathon teammates',
     date: '2026-10',
-    meta: 'oct 2026 · next.js, typescript, supabase, apple wallet',
+    when: 'Oct 2026',
+    meta: 'next.js, typescript, supabase, apple wallet',
     role: 'solo project · building since jun 2026',
     bullets: [
       'CS students find hackathon teammates through strictly verified data: Devpost prizes, shipped projects, GitHub contributions',
       'cut the uncached profile-card render on Vercel from **4.5s to 1s** with a single-SVG heatmap',
       'cards ship as link previews, images, and Apple Wallet passes',
     ],
-    links: [{ label: 'live site', href: 'https://samehere.dev' }],
+    links: [{ label: 'Live site', href: 'https://samehere.dev' }],
     preview: {
       kind: 'video',
       src: '/projects/samehere-demo.mp4',
@@ -141,16 +160,18 @@ export const projects: readonly Project[] = [
 export const openSource: readonly Project[] = [
   {
     id: 'nodeterm',
-    headline: ['contributed 5 PRs to ', 'nodeterm', ' (9x faster macOS dictation)'],
+    title: 'nodeterm',
+    summary: '5 merged PRs, 9x faster macOS dictation',
     date: '2026-10',
-    meta: 'oct 2026 · typescript, electron, whisper.cpp, metal shaders',
+    when: 'Oct 2026',
+    meta: 'typescript, electron, whisper.cpp, metal shaders',
     role: '5 merged PRs to a node-based terminal manager for AI agents',
     bullets: [
       'made dictation **9x faster** (5.97s to 0.64s) by tracing a silent CPU fallback to Metal shaders hidden in app.asar',
       'fixed a **4/4** crash in the native whisper.cpp binding',
       'raised Liquid Glass contrast from **1:1 to 3:1+** at 0 frame-time cost, and integrated Cursor’s agent CLI with live meters, chat, resume, and permission modes',
     ],
-    links: [{ label: 'github', href: 'https://github.com/eneskirca/nodeterm' }],
+    links: [{ label: 'GitHub', href: 'https://github.com/eneskirca/nodeterm' }],
     preview: {
       kind: 'animated',
       src: '/projects/nodeterm-dictation.webp',
@@ -161,13 +182,16 @@ export const openSource: readonly Project[] = [
 
 export const education: readonly LinkRow[] = [
   {
-    headline: ['b.s. software engineering at ', 'Western Governors University', ''],
-    meta: 'expected dec 2027',
+    title: 'Western Governors University',
+    summary: 'b.s. software engineering',
+    when: 'Expected Dec 2027',
     href: 'https://www.wgu.edu',
   },
   {
-    headline: ['honors in WEB103 and AI110 at ', 'CodePath', ''],
-    meta: 'jun – aug 2026 · advanced web development, foundations of ai engineering',
+    title: 'CodePath',
+    summary: 'honors in WEB103 and AI110',
+    when: 'Jun – Aug 2026',
+    meta: 'advanced web development, foundations of ai engineering',
     href: 'https://www.codepath.org',
   },
 ]
@@ -177,19 +201,21 @@ export const bio: readonly string[] = [
   'recent builds: Albie, a vr coding assistant for Meta Quest 3; Burrow, an always-on home cloud for ai coding agents; and 5 merged PRs to nodeterm, an open-source terminal manager for ai agents.',
 ]
 
-export const leadership: readonly InfoRow[] = [
+export const leadership: readonly Entry[] = [
   {
-    title: 'service leader at Chipotle Mexican Grill',
-    meta: 'jul 2021 – oct 2026 · manager on duty covering 3-4 roles on lean staff, $10k–$15k deliveries in under an hour',
+    title: 'Chipotle Mexican Grill',
+    summary: 'service leader',
+    when: 'Jul 2021 – Oct 2026',
+    meta: 'manager on duty covering 3-4 roles on lean staff, $10k–$15k deliveries in under an hour',
   },
 ]
 
 export const skills: readonly InfoRow[] = [
-  { title: 'javascript, typescript, python, swift, sql, html, css', meta: 'languages' },
-  { title: 'react, next.js, swiftui, fastapi, tailwind css', meta: 'frameworks' },
-  { title: 'claude agent sdk, mcp, grok voice 3.0, llm evaluation, agent tool design', meta: 'ai' },
-  { title: 'ci/cd, test-driven development, api design, system design', meta: 'engineering' },
-  { title: 'git, github, postgresql, supabase, vercel, stripe, xcode', meta: 'tools' },
+  { title: 'javascript, typescript, python, swift, sql, html, css', meta: 'Languages' },
+  { title: 'react, next.js, swiftui, fastapi, tailwind css', meta: 'Frameworks' },
+  { title: 'claude agent sdk, mcp, grok voice 3.0, llm evaluation, agent tool design', meta: 'AI' },
+  { title: 'ci/cd, test-driven development, api design, system design', meta: 'Engineering' },
+  { title: 'git, github, postgresql, supabase, vercel, stripe, xcode', meta: 'Tools' },
 ]
 
 /** Splits `**bold**` markup into alternating plain/bold parts (odd indexes are bold). */

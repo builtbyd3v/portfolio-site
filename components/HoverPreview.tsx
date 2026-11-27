@@ -18,9 +18,11 @@ type HoverPreviewProps = { target: PeekTarget | null }
 
 const CARD_W = 264
 const CARD_H = 165
-const GAP = 56
+/** Space between the column's right edge and the card; the column's own padding adds more. */
+const GAP = 32
 const EDGE = 16
-const DESKTOP = '(hover: hover) and (min-width: 1120px)'
+// With the 760px column, the margin fits the card from a viewport of 760 + 2 * (264 + 32 + 16) = 1384px.
+const DESKTOP = '(hover: hover) and (min-width: 1384px)'
 const ENTRIES = [...projects, ...openSource]
 
 function subscribeDesktop(onChange: () => void) {
@@ -75,9 +77,10 @@ function PreviewCard({ target }: HoverPreviewProps) {
 
     const place = () => {
       const row = target.el.getBoundingClientRect()
+      const right = document.querySelector('[data-column]')?.getBoundingClientRect().right ?? row.right
       return {
-        roomy: window.innerWidth - row.right >= CARD_W + GAP + EDGE,
-        left: row.right + GAP,
+        roomy: document.documentElement.clientWidth - right >= CARD_W + GAP + EDGE,
+        left: right + GAP,
         top: Math.min(Math.max(row.top + row.height / 2 - CARD_H / 2, EDGE), window.innerHeight - CARD_H - EDGE),
       }
     }

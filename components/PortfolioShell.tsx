@@ -1,7 +1,7 @@
 'use client'
 
-import { FileText, Plus } from 'lucide-react'
-import { AnimatePresence, LazyMotion, MotionConfig, domAnimation } from 'motion/react'
+import { ArrowUpRight, Plus } from 'lucide-react'
+import { AnimatePresence, LazyMotion, MotionConfig, domMax } from 'motion/react'
 import * as m from 'motion/react-m'
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react'
 import { HoverPreview, type PeekTarget } from '@/components/HoverPreview'
@@ -16,13 +16,14 @@ import {
   projects,
   site,
   skills,
-  type Headline,
+  type Entry,
   type LinkRow,
   type Project,
 } from '@/lib/portfolio'
 
 type Tab = 'work' | 'about' | 'contact'
 const TABS: readonly Tab[] = ['work', 'about', 'contact']
+const TAB_LABEL: Record<Tab, string> = { work: 'Work', about: 'About', contact: 'Contact' }
 
 /* ---------- hash-synced tab store ---------- */
 
@@ -50,58 +51,85 @@ function pushTab(tab: Tab) {
   tabListeners.forEach((notify) => notify())
 }
 
-/* ---------- shared bits ---------- */
+/* ---------- ledger primitives ---------- */
 
 const EASE = [0.16, 1, 0.3, 1] as const
 
-// Static class strings so Tailwind can see them; one step per group.
+// Static class strings so Tailwind can see them; one step per section.
 const RISE = [
   'animate-rise [animation-delay:60ms]',
   'animate-rise [animation-delay:120ms]',
   'animate-rise [animation-delay:180ms]',
   'animate-rise [animation-delay:240ms]',
-  'animate-rise [animation-delay:300ms]',
 ] as const
 
-const UNDERLINE =
-  'underline decoration-ink/45 decoration-1 underline-offset-[3px] transition-[color,text-decoration-color] duration-300 ease-out-expo'
-const UNDERLINE_ACTIVE =
-  'group-hover:text-accent group-hover:decoration-accent group-focus-visible:text-accent group-focus-visible:decoration-accent group-aria-expanded:text-accent group-aria-expanded:decoration-accent'
+const TITLE_ACTIVE = 'group-hover:text-accent group-focus-visible:text-accent group-aria-expanded:text-accent'
+const SLOT_ICON = 'size-3 transition-[opacity,rotate] duration-500 ease-out-expo'
 
-type GroupProps = { label: string; index: number; children: ReactNode; id?: string }
+type SectionProps = { label: string; index: number; children: ReactNode; id?: string }
 
-function Group({ label, index, children, id }: GroupProps) {
+/** One ledger section: a hairline, a quiet label on the left rail, entries on the right. */
+function Section({ label, index, children, id }: SectionProps) {
   return (
-    <section id={id} className={`mt-14 first:mt-[52px] ${RISE[Math.min(index, RISE.length - 1)]}`}>
-      <h2 className="mb-[18px] text-[14px] leading-[22px] font-semibold tracking-[0.06em] text-accent uppercase">
-        {label}
-      </h2>
-      <div className="space-y-6">{children}</div>
+    <section
+      id={id}
+      className={`mt-10 grid grid-cols-1 gap-x-8 gap-y-4 border-t border-rule pt-7 first:mt-0 first:pt-8 md:grid-cols-[128px_minmax(0,1fr)] ${RISE[Math.min(index, RISE.length - 1)]}`}
+    >
+      <h2 className="text-[13.5px] leading-6 font-medium text-accent">{label}</h2>
+      <div className="space-y-5">{children}</div>
     </section>
   )
 }
 
-function Title({ headline }: { headline: Headline }) {
-  const [before, name, after] = headline
+type EntryLinesProps = { entry: Entry; slot?: ReactNode; active?: boolean }
+
+/** Title and descriptor left, tabular date right, then the quiet context line. */
+function EntryLines({ entry, slot, active = false }: EntryLinesProps) {
   return (
-    <span className="block text-ink">
-      {before}
-      <u className={`${UNDERLINE} ${UNDERLINE_ACTIVE}`}>{name}</u>
-      {after}
-    </span>
+    <>
+      <span className="flex flex-col-reverse gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+        <span className="min-w-0">
+          <span className={`font-medium text-ink transition-colors duration-200 ${active ? TITLE_ACTIVE : ''}`}>
+            {entry.title}
+          </span>
+          {entry.summary && <span className="ml-2 text-soft">{entry.summary}</span>}
+        </span>
+        <span className="flex shrink-0 items-baseline gap-2.5">
+          <span className="font-mono text-[12.5px] text-muted tabular-nums">{entry.when}</span>
+          {/* Every row reserves the slot so the dates share one right edge. */}
+          <span aria-hidden className="relative top-px inline-flex size-3 text-accent">
+            {slot}
+          </span>
+        </span>
+      </span>
+      {(entry.award || entry.meta) && (
+        <span className="mt-0.5 block text-[14px] text-muted">
+          {entry.award && <span className="text-accent">{entry.award}</span>}
+          {entry.award && entry.meta && ' · '}
+          {entry.meta}
+        </span>
+      )}
+    </>
   )
 }
 
-function Meta({ children }: { children: ReactNode }) {
-  return <span className="mt-px block text-[15.5px] text-muted">{children}</span>
-}
+const OUT_ICON = (
+  <ArrowUpRight strokeWidth={1.75} className={`${SLOT_ICON} opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100`} />
+)
 
 function ExternalRow({ row }: { row: LinkRow }) {
   return (
-    <a href={row.href} target="_blank" rel="noopener noreferrer" className="group block pr-7">
-      <Title headline={row.headline} />
-      <Meta>{row.meta}</Meta>
+    <a href={row.href} target="_blank" rel="noopener noreferrer" className="group block">
+      <EntryLines entry={row} slot={OUT_ICON} active />
     </a>
+  )
+}
+
+function StaticRow({ entry }: { entry: Entry }) {
+  return (
+    <div>
+      <EntryLines entry={entry} />
+    </div>
   )
 }
 
@@ -142,14 +170,17 @@ function ProjectRow({ project, openIds, onToggle, onPeek }: ProjectRowProps) {
         onPointerLeave={() => onPeek(null)}
         onFocus={(e) => e.currentTarget.matches(':focus-visible') && onPeek({ id: project.id, el: e.currentTarget })}
         onBlur={() => onPeek(null)}
-        className="group relative block w-full cursor-pointer pr-7 text-left"
+        className="group block w-full cursor-pointer text-left"
       >
-        <Title headline={project.headline} />
-        <Meta>{project.meta}</Meta>
-        <Plus
-          aria-hidden
-          strokeWidth={1.5}
-          className="absolute top-[7px] right-0.5 size-3 text-accent opacity-0 transition-[opacity,rotate] duration-500 ease-out-expo group-hover:opacity-60 group-focus-visible:opacity-60 group-aria-expanded:rotate-45 group-aria-expanded:opacity-100"
+        <EntryLines
+          entry={project}
+          active
+          slot={
+            <Plus
+              strokeWidth={1.75}
+              className={`${SLOT_ICON} opacity-45 group-hover:opacity-100 group-focus-visible:opacity-100 group-aria-expanded:rotate-45 group-aria-expanded:opacity-100`}
+            />
+          }
         />
       </button>
       <div
@@ -160,26 +191,27 @@ function ProjectRow({ project, openIds, onToggle, onPeek }: ProjectRowProps) {
         }`}
       >
         <div className="min-h-0 overflow-hidden">
-          <div className="mt-3.5 mb-1.5 border-l-2 border-brand py-0.5 pl-[18px]">
-            <p className="mb-2 text-[15px] text-muted">{project.role}</p>
+          <div className="mt-3.5 mb-1 border-l-2 border-brand py-0.5 pl-4">
+            <p className="mb-2 text-[14px] text-muted">{project.role}</p>
             <ul className="grid gap-2">
               {project.bullets.map((bullet) => (
-                <li key={bullet} className="text-[15.5px] text-soft">
+                <li key={bullet} className="text-[15px] text-soft">
                   <Bold text={bullet} />
                 </li>
               ))}
             </ul>
             {project.links.length > 0 && (
-              <p className="mt-3 flex gap-[22px]">
+              <p className="mt-3 flex gap-5">
                 {project.links.map((link) => (
                   <a
                     key={link.href}
                     href={link.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[15.5px] text-accent transition-colors duration-150 hover:text-accent-hover"
+                    className="inline-flex items-center gap-1 text-[14.5px] font-medium text-accent transition-colors duration-150 hover:text-accent-hover"
                   >
-                    {link.label} ↗
+                    {link.label}
+                    <ArrowUpRight aria-hidden strokeWidth={1.75} className="size-3.5" />
                   </a>
                 ))}
               </p>
@@ -194,62 +226,62 @@ function ProjectRow({ project, openIds, onToggle, onPeek }: ProjectRowProps) {
 function WorkPanel(handlers: RowHandlers) {
   return (
     <>
-      <Group label="experience" index={0}>
+      <Section label="Experience" index={0}>
         {experience.map((row) => (
           <ExternalRow key={row.href} row={row} />
         ))}
-      </Group>
-      <Group label="projects" index={1}>
+      </Section>
+      <Section label="Projects" index={1}>
         {projects.map((project) => (
           <ProjectRow key={project.id} project={project} {...handlers} />
         ))}
-      </Group>
-      <Group label="open source" index={2}>
+      </Section>
+      <Section label="Open source" index={2}>
         {openSource.map((project) => (
           <ProjectRow key={project.id} project={project} {...handlers} />
         ))}
-      </Group>
-      <Group label="education" index={3}>
+      </Section>
+      <Section label="Education" index={3}>
         {education.map((row) => (
           <ExternalRow key={row.href} row={row} />
         ))}
-      </Group>
+      </Section>
     </>
   )
 }
 
 /* ---------- about ---------- */
 
-function InfoRows({ rows }: { rows: readonly { title: string; meta: string }[] }) {
-  return rows.map((row) => (
-    <div key={row.title} className="pr-7">
-      <span className="block">{row.title}</span>
-      <Meta>{row.meta}</Meta>
-    </div>
-  ))
-}
-
 function AboutPanel({ id }: { id?: string }) {
   return (
     <>
-      <Group label="about" index={0} id={id}>
+      <Section label="About" index={0} id={id}>
         {bio.map((paragraph) => (
-          <p key={paragraph} className="max-w-[600px]">
+          <p key={paragraph} className="max-w-[560px] text-ink">
             {paragraph}
           </p>
         ))}
-      </Group>
-      <Group label="education" index={1}>
-        <InfoRows
-          rows={education.map((row) => ({ title: row.headline.join(''), meta: row.meta }))}
-        />
-      </Group>
-      <Group label="leadership" index={2}>
-        <InfoRows rows={leadership} />
-      </Group>
-      <Group label="skills" index={3}>
-        <InfoRows rows={skills} />
-      </Group>
+      </Section>
+      <Section label="Education" index={1}>
+        {education.map((row) => (
+          <StaticRow key={row.href} entry={row} />
+        ))}
+      </Section>
+      <Section label="Leadership" index={2}>
+        {leadership.map((entry) => (
+          <StaticRow key={entry.title} entry={entry} />
+        ))}
+      </Section>
+      <Section label="Skills" index={3}>
+        <dl className="grid grid-cols-[96px_minmax(0,1fr)] gap-x-4 gap-y-2.5">
+          {skills.map((row) => (
+            <div key={row.meta} className="contents">
+              <dt className="text-[14px] text-muted">{row.meta}</dt>
+              <dd className="text-ink">{row.title}</dd>
+            </div>
+          ))}
+        </dl>
+      </Section>
     </>
   )
 }
@@ -257,9 +289,9 @@ function AboutPanel({ id }: { id?: string }) {
 /* ---------- contact ---------- */
 
 const SOCIALS = [
-  { label: 'github', href: contact.github },
-  { label: 'linkedin', href: contact.linkedin },
-  { label: 'x', href: contact.x },
+  { label: 'GitHub', href: contact.github },
+  { label: 'LinkedIn', href: contact.linkedin },
+  { label: 'X', href: contact.x },
 ] as const
 
 function ContactPanel({ id }: { id?: string }) {
@@ -283,28 +315,28 @@ function ContactPanel({ id }: { id?: string }) {
   }
 
   return (
-    <Group label="contact" index={0} id={id}>
-      <a href={`mailto:${contact.email}`} onClick={copyEmail} data-copy className="group block pr-7">
-        <span className="block">
-          <u className={`${UNDERLINE} ${UNDERLINE_ACTIVE}`}>{contact.email}</u>
-        </span>
-        <span aria-live="polite" className={`mt-px block text-[15.5px] ${copied ? 'text-accent' : 'text-muted'}`}>
-          {copied ? 'copied to clipboard' : 'email · click to copy'}
-        </span>
-      </a>
-      {SOCIALS.map((social) => (
-        <a key={social.label} href={social.href} target="_blank" rel="noopener noreferrer" className="group block pr-7">
-          <span className="block">
-            <u className={`${UNDERLINE} ${UNDERLINE_ACTIVE}`}>{social.label}</u>
+    <>
+      <Section label="Contact" index={0} id={id}>
+        <a href={`mailto:${contact.email}`} onClick={copyEmail} data-copy className="group block">
+          <EntryLines entry={{ title: contact.email, when: 'Email' }} active />
+          <span aria-live="polite" className={`mt-0.5 block text-[14px] ${copied ? 'text-accent' : 'text-muted'}`}>
+            {copied ? 'copied to clipboard' : 'click to copy'}
           </span>
-          <Meta>{social.href.replace(/^https:\/\/(www\.)?/, '')}</Meta>
         </a>
-      ))}
-      <div className="pr-7">
-        <span className="block">{contact.location}</span>
-        <Meta>based in</Meta>
-      </div>
-    </Group>
+        <StaticRow entry={{ title: contact.location, when: 'Based in' }} />
+      </Section>
+      <Section label="Links" index={1}>
+        {SOCIALS.map((social) => (
+          <a key={social.label} href={social.href} target="_blank" rel="noopener noreferrer" className="group block">
+            <EntryLines
+              entry={{ title: social.label, when: social.href.replace(/^https:\/\/(www\.)?/, '') }}
+              slot={OUT_ICON}
+              active
+            />
+          </a>
+        ))}
+      </Section>
+    </>
   )
 }
 
@@ -315,29 +347,28 @@ const ICONS = [
     label: 'GitHub',
     href: contact.github,
     viewBox: '0 0 16 16',
-    size: 'size-[22px]',
+    size: 'size-[18px]',
     d: 'M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z',
   },
   {
     label: 'X',
     href: contact.x,
     viewBox: '0 0 24 24',
-    size: 'size-[19px]',
+    size: 'size-[15px]',
     d: 'M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z',
   },
   {
     label: 'LinkedIn',
     href: contact.linkedin,
     viewBox: '0 0 24 24',
-    size: 'size-5',
+    size: 'size-4',
     d: 'M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z',
   },
 ] as const
 
 /* ---------- shell ---------- */
 
-const NAV_LINK =
-  'inline-flex items-center gap-2 transition-[color,translate] duration-300 ease-out-expo hover:-translate-x-0.5 hover:text-accent'
+const NAV_LINK = 'relative inline-flex items-center gap-1 pb-1 transition-colors duration-200 hover:text-ink'
 
 export function PortfolioShell() {
   const tab = useSyncExternalStore(subscribeTab, readTab, (): Tab => 'work')
@@ -367,32 +398,41 @@ export function PortfolioShell() {
   }
 
   return (
-    <LazyMotion features={domAnimation} strict>
+    <LazyMotion features={domMax} strict>
       <MotionConfig reducedMotion="user">
-        <div data-column className="relative z-10 mx-auto w-[min(660px,100%-48px)] pt-[72px] pb-28">
-          <header className="flex animate-rise items-start justify-between">
+        <div data-column className="relative z-10 mx-auto max-w-[760px] px-6 pt-14 pb-24 sm:px-8 sm:pt-20">
+          <header className="flex animate-rise flex-wrap items-baseline justify-between gap-4 pb-12">
             <a
               href="#work"
               onClick={(e) => go('work', e)}
-              className="inline-block bg-[linear-gradient(100deg,var(--ink)_0_40%,var(--accent-light)_50%,var(--ink)_60%_100%)] bg-size-[280%_100%] bg-clip-text bg-position-[100%_0] text-[17px] leading-7 font-medium tracking-[-0.005em] text-transparent transition-[background-position,translate] duration-1000 ease-out-expo hover:translate-x-0.5 hover:bg-position-[0_0]"
+              className="inline-flex items-center gap-2.5 text-[17px] font-semibold tracking-[-0.02em] text-ink"
             >
+              <span aria-hidden className="size-1.5 bg-brand" />
               {site.name}
             </a>
-            <nav aria-label="Sections" className="flex flex-col items-end leading-7">
+            <nav aria-label="Sections" className="flex items-center gap-6 text-[14.5px]">
               {TABS.map((t) => (
                 <a
                   key={t}
                   href={`#${t}`}
                   onClick={(e) => go(t, e)}
                   aria-current={t === tab ? 'page' : undefined}
-                  className={`${NAV_LINK} ${t === tab ? 'text-accent' : 'text-ink'}`}
+                  className={`${NAV_LINK} ${t === tab ? 'text-ink' : 'text-muted'}`}
                 >
-                  {t}
+                  {TAB_LABEL[t]}
+                  {t === tab && (
+                    <m.span
+                      layoutId="active-tab-underline"
+                      data-underline
+                      transition={{ type: 'spring', stiffness: 520, damping: 42 }}
+                      className="absolute inset-x-0 bottom-0 h-[1.5px] bg-accent"
+                    />
+                  )}
                 </a>
               ))}
               <a href={site.resume} target="_blank" rel="noopener" className={`${NAV_LINK} text-muted`}>
-                resume
-                <FileText aria-hidden strokeWidth={1.5} className="size-3" />
+                Resume
+                <ArrowUpRight aria-hidden strokeWidth={1.75} className="size-3.5" />
               </a>
             </nav>
           </header>
@@ -412,12 +452,16 @@ export function PortfolioShell() {
             {/* Without JavaScript the tabs cannot switch, so stack every panel. */}
             <noscript>
               <style>{'[data-detail]{grid-template-rows:1fr!important;opacity:1!important;visibility:visible!important}'}</style>
-              <AboutPanel id="about" />
-              <ContactPanel id="contact" />
+              <div className="mt-10">
+                <AboutPanel id="about" />
+              </div>
+              <div className="mt-10">
+                <ContactPanel id="contact" />
+              </div>
             </noscript>
 
-            <footer className="mt-[72px] flex animate-rise flex-wrap items-center gap-x-[30px] gap-y-4 [animation-delay:460ms]">
-              <div className="flex items-center gap-[22px]">
+            <footer className="mt-16 flex animate-rise flex-wrap items-center justify-between gap-4 border-t border-rule pt-6 [animation-delay:320ms]">
+              <div className="flex items-center gap-5">
                 {ICONS.map((icon) => (
                   <a
                     key={icon.label}
@@ -425,7 +469,7 @@ export function PortfolioShell() {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={icon.label}
-                    className="inline-flex text-ink transition-[color,translate] duration-300 ease-out-expo hover:-translate-y-0.5 hover:text-accent"
+                    className="inline-flex text-soft transition-colors duration-200 hover:text-accent"
                   >
                     <svg viewBox={icon.viewBox} fill="currentColor" aria-hidden className={icon.size}>
                       <path d={icon.d} />
@@ -435,7 +479,7 @@ export function PortfolioShell() {
               </div>
               <a
                 href={`mailto:${contact.email}`}
-                className="text-[15.5px] text-muted transition-colors duration-300 hover:text-accent"
+                className="font-mono text-[12.5px] text-muted transition-colors duration-200 hover:text-accent"
               >
                 {contact.email}
               </a>
