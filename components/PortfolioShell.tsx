@@ -23,7 +23,7 @@ import {
 
 type Tab = 'work' | 'about' | 'contact'
 const TABS: readonly Tab[] = ['work', 'about', 'contact']
-const TAB_LABEL: Record<Tab, string> = { work: 'Work', about: 'About', contact: 'Contact' }
+const TAB_LABEL: Record<Tab, string> = { work: 'work', about: 'about', contact: 'contact' }
 
 /* ---------- hash-synced tab store ---------- */
 
@@ -83,16 +83,18 @@ function Section({ label, index, children, id }: SectionProps) {
 
 type EntryLinesProps = { entry: Entry; slot?: ReactNode; active?: boolean }
 
-/** Title and descriptor left, tabular date right, then the quiet context line. */
+/** Chill sentence on the left, tabular date on the right, then the quiet context line. */
 function EntryLines({ entry, slot, active = false }: EntryLinesProps) {
+  const [before, highlight, after] = entry.headline
   return (
     <>
       <span className="flex flex-col-reverse gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-        <span className="min-w-0">
+        <span className="min-w-0 text-soft">
+          {before}
           <span className={`font-medium text-ink transition-colors duration-200 ${active ? TITLE_ACTIVE : ''}`}>
-            {entry.title}
+            {highlight}
           </span>
-          {entry.summary && <span className="ml-2 text-soft">{entry.summary}</span>}
+          {after}
         </span>
         <span className="flex shrink-0 items-baseline gap-2.5">
           <span className="font-mono text-[12.5px] text-muted tabular-nums">{entry.when}</span>
@@ -226,22 +228,22 @@ function ProjectRow({ project, openIds, onToggle, onPeek }: ProjectRowProps) {
 function WorkPanel(handlers: RowHandlers) {
   return (
     <>
-      <Section label="Experience" index={0}>
+      <Section label="experience" index={0}>
         {experience.map((row) => (
           <ExternalRow key={row.href} row={row} />
         ))}
       </Section>
-      <Section label="Projects" index={1}>
+      <Section label="projects" index={1}>
         {projects.map((project) => (
           <ProjectRow key={project.id} project={project} {...handlers} />
         ))}
       </Section>
-      <Section label="Open source" index={2}>
+      <Section label="open source" index={2}>
         {openSource.map((project) => (
           <ProjectRow key={project.id} project={project} {...handlers} />
         ))}
       </Section>
-      <Section label="Education" index={3}>
+      <Section label="education" index={3}>
         {education.map((row) => (
           <ExternalRow key={row.href} row={row} />
         ))}
@@ -255,24 +257,24 @@ function WorkPanel(handlers: RowHandlers) {
 function AboutPanel({ id }: { id?: string }) {
   return (
     <>
-      <Section label="About" index={0} id={id}>
+      <Section label="about" index={0} id={id}>
         {bio.map((paragraph) => (
           <p key={paragraph} className="max-w-[560px] text-ink">
             {paragraph}
           </p>
         ))}
       </Section>
-      <Section label="Education" index={1}>
+      <Section label="education" index={1}>
         {education.map((row) => (
           <StaticRow key={row.href} entry={row} />
         ))}
       </Section>
-      <Section label="Leadership" index={2}>
+      <Section label="leadership" index={2}>
         {leadership.map((entry) => (
-          <StaticRow key={entry.title} entry={entry} />
+          <StaticRow key={entry.headline.join('')} entry={entry} />
         ))}
       </Section>
-      <Section label="Skills" index={3}>
+      <Section label="skills" index={3}>
         <dl className="grid grid-cols-[96px_minmax(0,1fr)] gap-x-4 gap-y-2.5">
           {skills.map((row) => (
             <div key={row.meta} className="contents">
@@ -289,9 +291,9 @@ function AboutPanel({ id }: { id?: string }) {
 /* ---------- contact ---------- */
 
 const SOCIALS = [
-  { label: 'GitHub', href: contact.github },
-  { label: 'LinkedIn', href: contact.linkedin },
-  { label: 'X', href: contact.x },
+  { label: 'github', href: contact.github },
+  { label: 'linkedin', href: contact.linkedin },
+  { label: 'x', href: contact.x },
 ] as const
 
 function ContactPanel({ id }: { id?: string }) {
@@ -316,20 +318,20 @@ function ContactPanel({ id }: { id?: string }) {
 
   return (
     <>
-      <Section label="Contact" index={0} id={id}>
+      <Section label="contact" index={0} id={id}>
         <a href={`mailto:${contact.email}`} onClick={copyEmail} data-copy className="group block">
-          <EntryLines entry={{ title: contact.email, when: 'Email' }} active />
+          <EntryLines entry={{ headline: ['', contact.email, ''], when: 'email' }} active />
           <span aria-live="polite" className={`mt-0.5 block text-[14px] ${copied ? 'text-accent' : 'text-muted'}`}>
             {copied ? 'copied to clipboard' : 'click to copy'}
           </span>
         </a>
-        <StaticRow entry={{ title: contact.location, when: 'Based in' }} />
+        <StaticRow entry={{ headline: ['', contact.location, ''], when: 'based in' }} />
       </Section>
-      <Section label="Links" index={1}>
+      <Section label="links" index={1}>
         {SOCIALS.map((social) => (
           <a key={social.label} href={social.href} target="_blank" rel="noopener noreferrer" className="group block">
             <EntryLines
-              entry={{ title: social.label, when: social.href.replace(/^https:\/\/(www\.)?/, '') }}
+              entry={{ headline: ['', social.label, ''], when: social.href.replace(/^https:\/\/(www\.)?/, '') }}
               slot={OUT_ICON}
               active
             />
@@ -431,7 +433,7 @@ export function PortfolioShell() {
                 </a>
               ))}
               <a href={site.resume} target="_blank" rel="noopener" className={`${NAV_LINK} text-muted`}>
-                Resume
+                resume
                 <ArrowUpRight aria-hidden strokeWidth={1.75} className="size-3.5" />
               </a>
             </nav>
