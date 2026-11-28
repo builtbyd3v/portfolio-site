@@ -3,57 +3,125 @@
 import { useReducedMotion } from 'motion/react'
 import { useEffect, useRef } from 'react'
 
-// samehere.dev blues: #4f9fe8 threads, #7ec4ff water tint
-const THREAD = [79, 159, 232] as const
-const TINT = '126,196,255'
-const STEP = 6
-const THREADS = 5
-/** The erase mask reaches full strength this far inside the column, before the text starts. */
-const INSET = 16
-const STILL_T = 40
-/** Thread opacity ceiling. Threads draw opaque on a layer that composites once at this alpha, so crossings never stack. */
-const PEAK = 0.16
+// samehere.dev sky blues for pale translucent folded paper gliders on pure white
+const WING_TOP = '126, 196, 255' // #7ec4ff
+const WING_FOLD = '79, 159, 232' // #4f9fe8
+const EDGE_INK = '0, 117, 222' // #0075de
 
-type Contour = {
-  /** resting height as a fraction of the viewport */
-  base: number
-  amp: number
-  k1: number
-  k2: number
-  w1: number
-  w2: number
-  /** twist frequency: where threads cross, the ribbon narrows */
-  k3: number
-  w3: number
-  spread: number
+const GLIDER_COUNT = 12
+const MAX_GLIDERS = 20
+const STILL_T = 24
+
+type Glider = {
+  x: number
+  y: number
+  /** base forward glide speed (px/s) */
+  speed: number
+  /** gentle vertical drift (px/s) */
+  vy: number
+  /** scale in px (half-length) */
+  size: number
+  /** depth 0 (far/faint) to 1 (near/clear) */
+  depth: number
+  /** heading angle in radians */
+  angle: number
+  /** wave phase for breeze sway and banking roll */
   phase: number
-  alpha: number
+  /** sway frequency */
+  freq: number
+  /** extra breeze impulse from pointer */
+  pushX: number
+  pushY: number
+  /** fade-in for newly spawned gliders */
+  life: number
 }
 
-const CONTOURS: readonly Contour[] = [
-  { base: 0.14, amp: 34, k1: 0.0094, k2: 0.0187, w1: 0.07, w2: 0.045, k3: 0.0118, w3: 0.05, spread: 11, phase: 0.4, alpha: 0.15 },
-  { base: 0.33, amp: 46, k1: 0.0078, k2: 0.0163, w1: 0.055, w2: 0.06, k3: 0.0096, w3: 0.04, spread: 14, phase: 2.1, alpha: 0.12 },
-  { base: 0.53, amp: 30, k1: 0.0106, k2: 0.0211, w1: 0.08, w2: 0.035, k3: 0.0131, w3: 0.06, spread: 10, phase: 3.7, alpha: 0.16 },
-  { base: 0.72, amp: 42, k1: 0.0085, k2: 0.0174, w1: 0.06, w2: 0.05, k3: 0.0104, w3: 0.045, spread: 13, phase: 5.2, alpha: 0.12 },
-  { base: 0.9, amp: 28, k1: 0.0099, k2: 0.0196, w1: 0.075, w2: 0.04, k3: 0.0122, w3: 0.055, spread: 10, phase: 1.3, alpha: 0.14 },
-]
-
-/** Soft light pools, three per margin, as fractions of the margin width and the viewport height. */
-const POOLS = [
-  { u: 0.42, v: 0.22, r: 260, phase: 0.2 },
-  { u: 0.58, v: 0.58, r: 320, phase: 2.4 },
-  { u: 0.36, v: 0.9, r: 240, phase: 4.1 },
-] as const
-
-type Spring = { x: number; v: number }
-
-// Semi-implicit Euler, slightly underdamped so a bent thread settles like silk.
-function stepSpring(s: Spring, target: number, dt: number, stiffness = 46, damping = 11) {
-  s.v += ((target - s.x) * stiffness - s.v * damping) * dt
-  s.x += s.v * dt
+function seeded(i: number, salt: number) {
+  const s = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453
+  return s - Math.floor(s)
 }
 
-/** Fine silk contour lines and a faint water tint in the side margins. Erased over the reading column. */
+function makeGlider(i: number, w: number, h: number, fromEdge = false): Glider {
+  const depth = 0.25 + seeded(i, 1) * 0.75
+  const size = 9 + depth * 9
+  const speed = 16 + depth * 22
+  const driftDown = (seeded(i, 2) - 0.42) * 10
+  return {
+    x: fromEdge ? -size * 2.5 - seeded(i, 3) * 140 : seeded(i, 3) * w,
+    y: 40 + seeded(i, 4) * Math.max(200, h - 80),
+    speed,
+    vy: driftDown,
+    size,
+    depth,
+    angle: Math.atan2(driftDown, speed),
+    phase: seeded(i, 5) * Math.PI * 2,
+    freq: 0.45 + seeded(i, 6) * 0.45,
+    pushX: 0,
+    pushY: 0,
+    life: 1,
+  }
+}
+
+function drawGlider(g: CanvasRenderingContext2D, p: Glider, t: number, alphaScale: number) {
+  const bank = Math.sin(t * p.freq + p.phase) * 0.34
+  const pitch = Math.cos(t * p.freq * 0.7 + p.phase) * 0.08
+  const s = p.size
+  // Wing asymmetry simulates 3D banking roll without heavy projection math
+  const topSpan = s * (0.64 - bank * 0.32)
+  const botSpan = s * (0.58 + bank * 0.32)
+  const foldSpan = s * (0.18 + bank * 0.12)
+  const alpha = (0.18 + p.depth * 0.28) * alphaScale * p.life
+  if (alpha < 0.01) return
+
+  g.save()
+  g.translate(p.x, p.y)
+  g.rotate(p.angle + pitch)
+
+  // Far/upper wing (soft #7ec4ff)
+  g.beginPath()
+  g.moveTo(s, 0)
+  g.lineTo(-s * 0.88, -topSpan)
+  g.lineTo(-s * 0.48, -foldSpan * 0.35)
+  g.closePath()
+  g.fillStyle = `rgba(${WING_TOP}, ${(alpha * 0.85).toFixed(3)})`
+  g.fill()
+
+  // Center crease / recessed inner fold (deeper #4f9fe8)
+  g.beginPath()
+  g.moveTo(s, 0)
+  g.lineTo(-s * 0.48, -foldSpan * 0.35)
+  g.lineTo(-s * 0.62, foldSpan * 0.55)
+  g.closePath()
+  g.fillStyle = `rgba(${WING_FOLD}, ${(alpha * 0.92).toFixed(3)})`
+  g.fill()
+
+  // Near/lower wing (pale airy wash with crisp subtle edge)
+  g.beginPath()
+  g.moveTo(s, 0)
+  g.lineTo(-s * 0.62, foldSpan * 0.55)
+  g.lineTo(-s * 0.92, botSpan)
+  g.closePath()
+  g.fillStyle = `rgba(${WING_TOP}, ${(alpha * 0.55).toFixed(3)})`
+  g.fill()
+
+  // Delicate folded paper edges
+  g.beginPath()
+  g.moveTo(s, 0)
+  g.lineTo(-s * 0.88, -topSpan)
+  g.lineTo(-s * 0.48, -foldSpan * 0.35)
+  g.lineTo(-s * 0.92, botSpan)
+  g.closePath()
+  g.moveTo(s, 0)
+  g.lineTo(-s * 0.48, -foldSpan * 0.35)
+  g.strokeStyle = `rgba(${EDGE_INK}, ${(alpha * 0.34).toFixed(3)})`
+  g.lineWidth = 0.75
+  g.lineJoin = 'round'
+  g.stroke()
+
+  g.restore()
+}
+
+/** Sparse folded pale-blue paper planes gliding smoothly across the page on a gentle breeze. */
 export function AmbientField() {
   const ref = useRef<HTMLCanvasElement>(null)
   const reduce = useReducedMotion() ?? false
@@ -61,137 +129,56 @@ export function AmbientField() {
   useEffect(() => {
     const canvas = ref.current
     const g = canvas?.getContext('2d')
-    const layer = document.createElement('canvas')
-    const lg = layer.getContext('2d')
-    if (!canvas || !g || !lg) return
+    if (!canvas || !g) return
 
     let W = 0
     let H = 0
     let colL = 0
     let colR = 0
-    let active = false
-    let ys = new Float32Array(0)
-    let twist = new Float32Array(0)
-    let raf = 0
-    let last = performance.now()
-    const resize = () => {
+    let gliders: Glider[] = []
+
+    const measure = () => {
       W = canvas.clientWidth || document.documentElement.clientWidth
       H = canvas.clientHeight || window.innerHeight
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      canvas.width = Math.round(W * dpr)
+      canvas.height = Math.round(H * dpr)
+      g.setTransform(dpr, 0, 0, dpr, 0, 0)
       const col = document.querySelector('[data-column]')?.getBoundingClientRect()
       colL = col?.left ?? 0
       colR = col?.right ?? W
-      active = colL >= 48
-      if (!active) {
-        if (raf) {
-          cancelAnimationFrame(raf)
-          raf = 0
-        }
-        layer.width = canvas.width = 0
-        layer.height = canvas.height = 0
-        return
+      if (gliders.length === 0) {
+        const count = W < 640 ? 6 : GLIDER_COUNT
+        gliders = Array.from({ length: count }, (_, i) => makeGlider(i, W, H, false))
       }
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
-      layer.width = canvas.width = Math.round(W * dpr)
-      layer.height = canvas.height = Math.round(H * dpr)
-      g.setTransform(dpr, 0, 0, dpr, 0, 0)
-      lg.setTransform(dpr, 0, 0, dpr, 0, 0)
-      const points = Math.ceil(W / STEP) + 2
-      if (ys.length < points) {
-        ys = new Float32Array(points)
-        twist = new Float32Array(points)
-      }
+      canvas.dataset.gliders = String(gliders.length)
     }
 
-    const px: Spring = { x: -1e4, v: 0 }
-    const py: Spring = { x: -1e4, v: 0 }
-    const pull: Spring = { x: 0, v: 0 }
-    const scroll: Spring = { x: 0, v: 0 }
-
-    const stroke = (c: Contour, t: number, from: number, to: number, breathe: number) => {
-      const drift = scroll.x * 0.0016
-      const baseY = c.base * H
-      let n = 0
-      for (let x = from; x <= to + STEP; x += STEP, n++) {
-        const main =
-          baseY +
-          c.amp * Math.sin(x * c.k1 + t * c.w1 + c.phase + drift) +
-          c.amp * 0.45 * Math.sin(x * c.k2 - t * c.w2 + c.phase * 1.7 - drift * 0.6)
-        // A finger drawn through silk: threads bow away from the pointer and spring back.
-        const dx = x - px.x
-        const dy = main - py.x
-        const reach = Math.exp(-(dx * dx) / 39200 - (dy * dy) / 24200)
-        ys[n] = main + 44 * pull.x * reach * (dy / (Math.abs(dy) + 24))
-        twist[n] = Math.sin(x * c.k3 + t * c.w3 + c.phase * 2.3)
+    const textFade = (x: number) => {
+      if (colR - colL >= W - 64) return 0.55
+      const pad = 32
+      if (x >= colL + pad && x <= colR - pad) return 0.22
+      if (x > colL - 70 && x < colL + pad) {
+        const t = (x - (colL - 70)) / (pad + 70)
+        return 1 - 0.78 * t
       }
-      // Opaque on the layer; a lighter mix toward white reads as a fainter thread once composited.
-      const strength = Math.min(1, (c.alpha * breathe) / PEAK)
-      lg.strokeStyle = `rgb(${THREAD.map((v) => Math.round(255 - (255 - v) * strength)).join(',')})`
-      lg.beginPath()
-      for (let j = 0; j < THREADS; j++) {
-        const lane = j - (THREADS - 1) / 2
-        for (let i = 0, x = from; i < n; i++, x += STEP) {
-          const y = ys[i] + lane * c.spread * twist[i]
-          if (i) lg.lineTo(x, y)
-          else lg.moveTo(x, y)
-        }
+      if (x > colR - pad && x < colR + 70) {
+        const t = (x - (colR - pad)) / (pad + 70)
+        return 0.22 + 0.78 * t
       }
-      lg.stroke()
+      return 1
     }
 
     const render = (t: number) => {
-      if (!active) return // no margin to fill on narrow screens
-      g.globalCompositeOperation = 'source-over'
       g.clearRect(0, 0, W, H)
-
-      const fade = Math.min(140, colL * 0.6)
-      const sides: [number, number][] = [
-        [0, colL + INSET],
-        [colR - INSET, W],
-      ]
-
-      // Water tint first, so the threads sit on top of it.
-      for (const [from, to] of sides) {
-        const width = to - from
-        for (const pool of POOLS) {
-          const cx = from + width * (pool.u + 0.12 * Math.sin(t * 0.031 + pool.phase))
-          const cy = H * pool.v + 46 * Math.cos(t * 0.024 + pool.phase * 1.3) - scroll.x * 0.04
-          const glow = 0.07 + 0.02 * Math.sin(t * 0.21 + pool.phase)
-          const grad = g.createRadialGradient(cx, cy, 0, cx, cy, pool.r)
-          grad.addColorStop(0, `rgba(${TINT},${glow.toFixed(3)})`)
-          grad.addColorStop(0.55, `rgba(${TINT},${(glow * 0.4).toFixed(3)})`)
-          grad.addColorStop(1, `rgba(${TINT},0)`)
-          g.fillStyle = grad
-          g.fillRect(cx - pool.r, cy - pool.r, pool.r * 2, pool.r * 2)
-        }
+      for (const p of gliders) {
+        drawGlider(g, p, t, textFade(p.x))
       }
-
-      lg.clearRect(0, 0, W, H)
-      lg.lineWidth = 0.8
-      lg.lineJoin = 'round'
-      for (const c of CONTOURS) {
-        const breathe = 0.78 + 0.22 * Math.sin(t * 0.23 + c.phase)
-        for (const [from, to] of sides) stroke(c, t, from, to, breathe)
-      }
-      g.globalAlpha = PEAK
-      g.drawImage(layer, 0, 0, W, H)
-      g.globalAlpha = 1
-
-      // Erase toward the column so the text always sits on pure white.
-      const stop = (x: number) => Math.min(1, Math.max(0, x / W))
-      const mask = g.createLinearGradient(0, 0, W, 0)
-      mask.addColorStop(stop(colL - fade), 'rgba(0,0,0,0)')
-      mask.addColorStop(stop(colL + INSET), 'rgba(0,0,0,1)')
-      mask.addColorStop(stop(colR - INSET), 'rgba(0,0,0,1)')
-      mask.addColorStop(stop(colR + fade), 'rgba(0,0,0,0)')
-      g.globalCompositeOperation = 'destination-out'
-      g.fillStyle = mask
-      g.fillRect(0, 0, W, H)
-      g.globalCompositeOperation = 'source-over'
     }
 
     if (reduce) {
       const still = () => {
-        resize()
+        measure()
         render(STILL_T)
       }
       still()
@@ -200,58 +187,112 @@ export function AmbientField() {
       return () => window.removeEventListener('resize', still)
     }
 
-    let pointerIn = false
-    let tx = 0
-    let ty = 0
+    let mx = -1e4
+    let my = -1e4
+    let lastScroll = window.scrollY
+    let scrollBoost = 0
+
     const onMove = (e: PointerEvent) => {
-      tx = e.clientX
-      ty = e.clientY
-      if (!pointerIn) {
-        // Start the spring at the pointer so threads bend locally, not from across the screen.
-        px.x = tx
-        py.x = ty
-        px.v = py.v = 0
-      }
-      pointerIn = true
+      mx = e.clientX
+      my = e.clientY
     }
     const onLeave = () => {
-      pointerIn = false
+      mx = my = -1e4
+    }
+    const onScroll = () => {
+      const next = window.scrollY
+      scrollBoost = Math.max(-120, Math.min(120, scrollBoost + (next - lastScroll) * 0.25))
+      lastScroll = next
+    }
+    const onClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null
+      if (target?.closest('[data-column]')) return
+      const spawned: Glider = {
+        x: e.clientX,
+        y: e.clientY,
+        speed: 30 + Math.random() * 18,
+        vy: -4 + Math.random() * 10,
+        size: 13 + Math.random() * 5,
+        depth: 0.75,
+        angle: -0.06,
+        phase: Math.random() * Math.PI * 2,
+        freq: 0.7,
+        pushX: 28,
+        pushY: -10,
+        life: 0.05,
+      }
+      gliders.push(spawned)
+      if (gliders.length > MAX_GLIDERS) gliders.shift()
+      canvas.dataset.gliders = String(gliders.length)
     }
 
-    const frame = (now: number) => {
-      if (!active) {
-        raf = 0
-        return
-      }
-      const dt = Math.min(0.05, (now - last) / 1000)
-      last = now
-      stepSpring(px, tx, dt)
-      stepSpring(py, ty, dt)
-      stepSpring(pull, pointerIn ? 1 : 0, dt, 18, 7)
-      stepSpring(scroll, window.scrollY, dt, 20, 9)
-      render(now / 1000)
-      raf = requestAnimationFrame(frame)
-    }
-    const onResize = () => {
-      resize()
-      if (active) {
-        render(performance.now() / 1000)
-        if (!raf) {
-          last = performance.now()
-          raf = requestAnimationFrame(frame)
-        }
-      }
-    }
-    onResize()
+    measure()
+    render(performance.now() / 1000)
     canvas.dataset.ambient = 'ready'
 
-    window.addEventListener('resize', onResize)
+    let raf = 0
+    let last = performance.now()
+    const frame = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000)
+      const t = now / 1000
+      last = now
+      scrollBoost *= Math.exp(-dt * 4)
+
+      for (let i = 0; i < gliders.length; i++) {
+        const p = gliders[i]
+        p.life = Math.min(1, p.life + dt * 2.4)
+
+        // Soft breeze deflection near the cursor
+        const dx = p.x - mx
+        const dy = p.y - my
+        const dist2 = dx * dx + dy * dy
+        if (dist2 > 1 && dist2 < 19000) {
+          const dist = Math.sqrt(dist2)
+          const force = (1 - dist / 138) * 52 * dt
+          p.pushX += (dx / dist) * force
+          p.pushY += (dy / dist) * force
+        }
+        p.pushX *= Math.exp(-dt * 2.2)
+        p.pushY *= Math.exp(-dt * 2.2)
+
+        const swayY = Math.sin(t * p.freq + p.phase) * 9
+        const vx = p.speed + p.pushX
+        const vy = p.vy + swayY + p.pushY - scrollBoost * (0.2 + p.depth * 0.45)
+
+        p.x += vx * dt
+        p.y += vy * dt
+
+        const targetAngle = Math.atan2(vy, Math.max(10, vx))
+        p.angle += (targetAngle - p.angle) * Math.min(1, dt * 6)
+
+        const margin = p.size * 3.5
+        if (p.x > W + margin) {
+          p.x = -margin
+          p.y = 40 + seeded(i + Math.floor(t), 7) * Math.max(200, H - 80)
+          p.pushX = p.pushY = 0
+        } else if (p.y < -margin) {
+          p.y = H + margin
+        } else if (p.y > H + margin) {
+          p.y = -margin
+        }
+      }
+
+      render(t)
+      raf = requestAnimationFrame(frame)
+    }
+
+    raf = requestAnimationFrame(frame)
+    window.addEventListener('resize', measure)
     window.addEventListener('pointermove', onMove, { passive: true })
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('click', onClick)
     document.documentElement.addEventListener('pointerleave', onLeave)
     return () => {
       cancelAnimationFrame(raf)
-      window.removeEventListener('resize', onResize)
+      window.removeEventListener('resize', measure)
       window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('click', onClick)
       document.documentElement.removeEventListener('pointerleave', onLeave)
     }
   }, [reduce])

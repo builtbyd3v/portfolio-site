@@ -1,7 +1,7 @@
 'use client'
 
-import { ArrowUpRight, Plus } from 'lucide-react'
-import { AnimatePresence, LazyMotion, MotionConfig, domMax } from 'motion/react'
+import { ArrowUpRight, FileText, Plus } from 'lucide-react'
+import { AnimatePresence, LazyMotion, MotionConfig, domAnimation } from 'motion/react'
 import * as m from 'motion/react-m'
 import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react'
 import { HoverPreview, type PeekTarget } from '@/components/HoverPreview'
@@ -370,7 +370,7 @@ const ICONS = [
 
 /* ---------- shell ---------- */
 
-const NAV_LINK = 'relative inline-flex items-center gap-1 pb-1 transition-colors duration-200 hover:text-ink'
+const NAV_LINK = 'inline-flex items-center justify-end gap-1.5 transition-colors duration-200 hover:text-accent'
 
 export function PortfolioShell() {
   const tab = useSyncExternalStore(subscribeTab, readTab, (): Tab => 'work')
@@ -400,41 +400,32 @@ export function PortfolioShell() {
   }
 
   return (
-    <LazyMotion features={domMax} strict>
+    <LazyMotion features={domAnimation} strict>
       <MotionConfig reducedMotion="user">
         <div data-column className="relative z-10 mx-auto max-w-[760px] px-6 pt-14 pb-24 sm:px-8 sm:pt-20">
-          <header className="flex animate-rise flex-wrap items-baseline justify-between gap-4 pb-12">
+          <header className="flex animate-rise items-start justify-between gap-6 pb-12">
             <a
               href="#work"
               onClick={(e) => go('work', e)}
-              className="inline-flex items-center gap-2.5 text-[17px] font-semibold tracking-[-0.02em] text-ink"
+              className="text-[16.5px] font-medium tracking-[-0.015em] text-ink transition-colors duration-200 hover:text-accent"
             >
-              <span aria-hidden className="size-1.5 bg-brand" />
               {site.name}
             </a>
-            <nav aria-label="Sections" className="flex items-center gap-6 text-[14.5px]">
+            <nav aria-label="Sections" className="flex flex-col items-end gap-1 text-[15px] leading-[1.45]">
               {TABS.map((t) => (
                 <a
                   key={t}
                   href={`#${t}`}
                   onClick={(e) => go(t, e)}
                   aria-current={t === tab ? 'page' : undefined}
-                  className={`${NAV_LINK} ${t === tab ? 'text-ink' : 'text-muted'}`}
+                  className={`${NAV_LINK} ${t === tab ? 'text-accent' : 'text-ink'}`}
                 >
                   {TAB_LABEL[t]}
-                  {t === tab && (
-                    <m.span
-                      layoutId="active-tab-underline"
-                      data-underline
-                      transition={{ type: 'spring', stiffness: 520, damping: 42 }}
-                      className="absolute inset-x-0 bottom-0 h-[1.5px] bg-accent"
-                    />
-                  )}
                 </a>
               ))}
               <a href={site.resume} target="_blank" rel="noopener" className={`${NAV_LINK} text-muted`}>
                 resume
-                <ArrowUpRight aria-hidden strokeWidth={1.75} className="size-3.5" />
+                <FileText aria-hidden strokeWidth={1.6} className="size-3.5" />
               </a>
             </nav>
           </header>
