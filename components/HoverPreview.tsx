@@ -216,19 +216,6 @@ type TypeCardProps = { preview: Extract<Preview, { kind: 'card' }> }
 function TypeCard({ preview }: TypeCardProps) {
   return (
     <div className="relative flex size-full flex-col justify-between bg-paper px-[18px] pt-4 pb-3.5">
-      <svg
-        viewBox="0 0 48 64"
-        aria-hidden
-        className="absolute top-4 right-[18px] h-12 w-9"
-        fill="none"
-        stroke="var(--accent-brand)"
-        strokeLinejoin="round"
-        strokeWidth={1.2}
-      >
-        <path d="M24 2 46 32 24 62 2 32Z" strokeOpacity={0.55} />
-        <path d="M24 2 31 35 24 62M2 32l29 3 15-3" strokeOpacity={0.35} />
-        <path d="M24 2 46 32 31 35Z" fill="var(--accent-light)" fillOpacity={0.28} strokeOpacity={0.5} />
-      </svg>
       <p className="text-[11px] text-muted">{preview.eyebrow}</p>
       <div>
         <p className="text-[46px] leading-none font-semibold tracking-[-0.04em] text-accent">{preview.figure}</p>
