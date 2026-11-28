@@ -8,7 +8,7 @@ https://builtbyd3v.com
 
 ## Stack
 
-React, TypeScript, Tailwind CSS, Vite. Deployed on Vercel.
+Next.js (App Router), TypeScript, Tailwind CSS v4, Motion. Deployed on Vercel.
 
 ## Contact
 
