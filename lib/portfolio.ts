@@ -182,9 +182,9 @@ export const education: readonly LinkRow[] = [
     href: 'https://www.wgu.edu',
   },
   {
-    headline: ['honors in WEB103 and AI110 at ', 'CodePath', ''],
+    headline: ['completed WEB103 (honors), AI110 (honors), and TIP101 at ', 'CodePath', ''],
     when: 'jun – aug 2026',
-    meta: 'advanced web development, foundations of ai engineering',
+    meta: 'advanced web development, foundations of ai engineering, technical interview prep',
     href: 'https://www.codepath.org',
   },
 ]
