@@ -68,12 +68,12 @@ const SLOT_ICON = 'size-3 transition-[opacity,rotate] duration-500 ease-out-expo
 
 type SectionProps = { label: string; index: number; children: ReactNode; id?: string }
 
-/** One ledger section: a hairline, a quiet label on the left rail, entries on the right. */
+/** One ledger section: a quiet label on the left rail, entries on the right. */
 function Section({ label, index, children, id }: SectionProps) {
   return (
     <section
       id={id}
-      className={`mt-10 grid grid-cols-1 gap-x-8 gap-y-4 border-t border-rule pt-7 first:mt-0 first:pt-8 md:grid-cols-[128px_minmax(0,1fr)] ${RISE[Math.min(index, RISE.length - 1)]}`}
+      className={`mt-12 grid grid-cols-1 gap-x-8 gap-y-4 first:mt-0 md:grid-cols-[128px_minmax(0,1fr)] ${RISE[Math.min(index, RISE.length - 1)]}`}
     >
       <h2 className="text-[13.5px] leading-6 font-medium text-accent">{label}</h2>
       <div className="space-y-5">{children}</div>
@@ -453,7 +453,7 @@ export function PortfolioShell() {
               </div>
             </noscript>
 
-            <footer className="mt-16 flex animate-rise flex-wrap items-center justify-between gap-4 border-t border-rule pt-6 [animation-delay:320ms]">
+            <footer className="mt-16 flex animate-rise flex-wrap items-center justify-between gap-4 pt-2 [animation-delay:320ms]">
               <div className="flex items-center gap-5">
                 {ICONS.map((icon) => (
                   <a
